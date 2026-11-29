@@ -11,15 +11,11 @@
 
 ### LoadBalancerSecurityGroup
 
-![LoadBalancerSecurityGroup](images/07-load-balancer-security-group.png)
-
-It allows inbound HTTP (TCP 80) from `0.0.0.0/0`. After the load balancer timed out (see [Problems](#problems-and-how-i-solved-them-optional)), I attached this security group to `MyLoadBalancer`:
-
-![LoadBalancerSecurityGroup attached to MyLoadBalancer](images/09-load-balancer-security-group-updated.png)
+![LoadBalancerSecurityGroup](images/01-sg-load-balancer.png)
 
 ### LaunchTemplateSecurityGroup
 
-![LaunchTemplateSecurityGroup](images/05-launch-template-security-group.png)
+![LaunchTemplateSecurityGroup](images/02-sg-launch-template.png)
 
 ---
 
@@ -27,13 +23,15 @@ It allows inbound HTTP (TCP 80) from `0.0.0.0/0`. After the load balancer timed 
 
 ### LoadBalancerTargetGroup
 
-![LoadBalancerTargetGroup](images/02-target-group.png)
+![LoadBalancerTargetGroup](images/03-target-group.png)
 
-`LoadBalancerTargetGroup` uses target type **Instance**, protocol **HTTP: 80**, and is attached to `MyLoadBalancer`. Both registered targets are **Healthy**.
+Both registered targets are healthy.
 
 ### Health checks
 
-_Screenshot not captured._ The health check used the target group's HTTP settings on port 80 with path `/`.
+![Health checks](images/04-health-checks.png)
+
+Health check settings: HTTP on the traffic port, path `/`, success code 200, interval 30 seconds, timeout 5 seconds, healthy threshold 5, unhealthy threshold 2.
 
 ---
 
@@ -41,11 +39,11 @@ _Screenshot not captured._ The health check used the target group's HTTP setting
 
 ### Load balancer list
 
-![Load balancer list](images/06-load-balancer.png)
+![Load balancer list](images/05-load-balancer-list.png)
 
 ### Load balancer details
 
-![Load balancer details](images/04-load-balancer-details.png)
+![Load balancer details](images/06-load-balancer-details.png)
 
 ---
 
@@ -53,7 +51,7 @@ _Screenshot not captured._ The health check used the target group's HTTP setting
 
 ### AutoScalingLaunchTemplate
 
-_Screenshot not captured._ The launch template used `LaunchTemplateSecurityGroup` (shown above).
+![AutoScalingLaunchTemplate](images/07-launch-template.png)
 
 ---
 
@@ -61,11 +59,15 @@ _Screenshot not captured._ The launch template used `LaunchTemplateSecurityGroup
 
 ### Auto Scaling groups
 
-_Screenshot not captured._
+![Auto Scaling groups](images/08-asg-list.png)
+
+`MyAutoScalingGroup` is at desired capacity with 2/2 instances healthy.
 
 ### Auto Scaling group details
 
-_Screenshot not captured._ `MyAutoScalingGroup` was configured with desired capacity 2, minimum 2 and maximum 3, attached to `LoadBalancerTargetGroup`.
+![Auto Scaling group details](images/09-asg-details.png)
+
+Review page for `MyAutoScalingGroup`: launch template `AutoScalingLaunchTemplate`, load balancer `MyLoadBalancer` with target group `LoadBalancerTargetGroup`, health check type EC2 and ELB, desired 2, minimum 2, maximum 3.
 
 ---
 
@@ -73,15 +75,11 @@ _Screenshot not captured._ `MyAutoScalingGroup` was configured with desired capa
 
 ### First request
 
-![First request](images/11-browser-response-instance-1.png)
+![First request](images/10-browser-1.png)
 
 ### Second request, different host
 
-![Second request, different host](images/12-browser-response-instance-2.png)
-
-The same load balancer address returned pages from two different EC2 host names. I also checked it with `curl`, which returned `HTTP/1.1 200 OK`:
-
-![curl request succeeds](images/10-curl-success.png)
+![Second request, different host](images/11-browser-2.png)
 
 ---
 
@@ -89,22 +87,21 @@ The same load balancer address returned pages from two different EC2 host names.
 
 ### Stopping httpd
 
-![Stopping httpd](images/13-instance-connect-stop-httpd.png)
+![Stopping httpd](images/12-stop-httpd.png)
 
 ### Target unhealthy or draining
 
-![Target unhealthy or draining](images/14-target-group-health-status.png)
-
-The target group shows 3 targets: 1 healthy, 1 unhealthy and 1 draining.
+![Target unhealthy or draining](images/13-target-unhealthy.png)
 
 ### New target healthy
 
-_Screenshot not captured._
+![New target healthy](images/14-target-replaced.png)
+
+After the failure test, the Auto Scaling group replaced the unhealthy instance. The target group showed two healthy targets while the failed instance was being drained and removed.
 
 **About how many minutes passed between stopping httpd and the new instance becoming healthy?**
 
-<!-- TODO: fill in the approximate number of minutes -->
-About ___ minutes.
+Approximately 5 minutes.
 
 ---
 
@@ -112,40 +109,51 @@ About ___ minutes.
 
 1. **Why does the page show a different host name when you refresh it?**
 
-   The Application Load Balancer distributes requests across the healthy instances in its target group. Each instance serves a page containing its own host name, so when a refresh is routed to a different instance, a different host name appears.
+   The Application Load Balancer distributes incoming requests among multiple healthy EC2 instances. Each instance has its own hostname, so refreshing the page may show a different hostname.
 
 2. **After you stopped httpd, the instance was still running in EC2, but the target group marked it unhealthy. What did the health check test, and why did the instance fail it?**
 
-   The health check sends an HTTP request to the instance on port 80 at the path `/` and expects a successful response (HTTP 200). EC2 only checks that the virtual machine is running. After `httpd` was stopped, nothing was listening on port 80, so the request failed and the target group marked the instance unhealthy even though the instance itself was still running.
+   The health check tested whether the web application responded successfully to an HTTP request on the configured path `/`. After I stopped `httpd`, the web server could no longer respond successfully, so the target was marked unhealthy.
 
 3. **Who replaced the failed instance: the load balancer, the target group, or the Auto Scaling group? Explain the role of each one.**
 
-   The **Auto Scaling group** replaced it.
-   - **Load balancer:** receives client requests and forwards them only to healthy targets.
-   - **Target group:** holds the list of registered instances and runs health checks on them to decide which are healthy.
-   - **Auto Scaling group:** keeps the desired number of instances running. Because it uses the load balancer's (ELB) health checks, it saw the instance as unhealthy, terminated it and launched a new one from the launch template, which was then registered in the target group.
+   The **Auto Scaling group** replaced the failed instance. The **load balancer** distributes incoming requests, the **target group** checks the health of registered instances, and the **Auto Scaling group** maintains the desired number of instances by replacing unhealthy ones.
 
 4. **With desired 2, minimum 2 and maximum 3, how many instances run normally? In what situation could there be 3?**
 
-   Normally **2** instances run (the desired capacity). There could be **3** for a short time while the Auto Scaling group launches a replacement before the unhealthy instance has finished draining and terminating, or if a scaling policy raised the desired capacity because of higher load. It can never go above the maximum of 3.
+   Normally, the group maintains 2 instances. It can have 3 instances if a scaling policy or another scaling action increases the desired capacity, up to the maximum of 3.
 
 5. **The instances' security group allows HTTP from anywhere. How could you change it so that the instances accept HTTP only from the load balancer?**
 
-   Edit the inbound HTTP (port 80) rule in `LaunchTemplateSecurityGroup` and change its source from `0.0.0.0/0` to the security group `LoadBalancerSecurityGroup`. The load balancer's security group still allows HTTP from anywhere, but the instances then accept HTTP only from the load balancer.
+   Change the inbound HTTP rule in `LaunchTemplateSecurityGroup` so that its source is `LoadBalancerSecurityGroup` instead of `0.0.0.0/0`. This allows HTTP traffic from the load balancer while restricting direct HTTP access from other sources.
 
 ---
 
 ## Problems and how I solved them (optional)
 
-At first, requests to the load balancer's DNS name timed out:
+**Load balancer timed out.** At first, requests to the load balancer's DNS name timed out:
 
-![Load balancer timeout 1](images/01-load-balancer-timeout-1.png)
+![Load balancer timeout 1](images/problem-timeout-1.png)
 
-![Load balancer timeout 2](images/03-load-balancer-timeout-2.png)
+![Load balancer timeout 2](images/problem-timeout-2.png)
 
-![Load balancer timeout 3](images/08-load-balancer-timeout-3.png)
+![Load balancer timeout 3](images/problem-timeout-3.png)
 
-`LoadBalancerSecurityGroup` already allowed HTTP (port 80) from anywhere, but it was not the security group attached to `MyLoadBalancer`, so HTTP requests could not reach it. I edited the load balancer's security groups on the **Security** tab and selected `LoadBalancerSecurityGroup` (see the screenshot above). After that, `curl` returned `HTTP/1.1 200 OK` and the browser reached both instances.
+`LoadBalancerSecurityGroup` allowed HTTP from `0.0.0.0/0`, but it was not attached to `MyLoadBalancer`. I edited the load balancer's security groups and selected `LoadBalancerSecurityGroup`:
+
+![LoadBalancerSecurityGroup attached to MyLoadBalancer](images/problem-sg-attached.png)
+
+After that, `curl` returned `HTTP/1.1 200 OK`:
+
+![curl request succeeds](images/problem-curl-success.png)
+
+**Targets unhealthy or draining during the failure test.** During the failure test, the target group initially showed targets in states such as Unhealthy or Draining. I refreshed the target group and waited for the Auto Scaling group to terminate the unhealthy instance and launch a replacement. After the health checks passed, the replacement instance became healthy.
+
+---
+
+## AI note (optional)
+
+I used ChatGPT to help explain the AWS services, guide the lab steps, review the screenshot naming, and prepare answers to the lab questions. I checked the guidance against the lab instructions and the AWS console results.
 
 ---
 
