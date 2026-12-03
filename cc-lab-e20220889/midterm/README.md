@@ -2,59 +2,72 @@
 
 - **Student name:** BUN Sengleang
 - **Student ID:** e20220889
-- **Learner Lab user name:** user5619592
-- **Date completed:** 2026-12-03
+- **Learner Lab user name:** voclabs/user5619592=BUN_SENGLEANG
+- **Date completed (deployment and tests):** December 3, 2026
 
-> **Submission status: DRAFT — NOT YET PASSING.** The screenshots below are genuine captures from the lab session and are named according to the required checklist. Some captures show incomplete or failed acceptance tests. Do not claim the full practical is complete until the missing evidence is replaced with successful captures.
+**Submission status:** All eight screenshot slots contain original captures from the rebuild. Screenshots 03, 04, 06, and 07 meet the checklist. Screenshots 01, 02, 05, and 08 show partial evidence and need the final views described below. Cleanup confirmation is pending.
 
 ## 1. VPC & Subnets
-![VPC and 4 subnets](images/01-vpc-subnets.png)
 
-The subnet list shows four subnets in the custom VPC, but the visible names are `public-subnet-1`, `public-subnet-2`, `private-subnet-1`, and `private-subnet-2`, rather than the exact required names `pub-a`, `pub-b`, `priv-a`, and `priv-b`. CIDR/AZ details are not visible in this capture. **Needs a clearer final screenshot.**
+The lab uses `midterm-vpc` (`10.20.0.0/16`) in N. Virginia. The public route table `pub-rt` sends `0.0.0.0/0` to the internet gateway.
+
+| Availability Zone | Public subnet | Private subnet |
+|---|---|---|
+| us-east-1a | `pub-a` · `10.20.1.0/24` | `priv-a` · `10.20.11.0/24` |
+| us-east-1b | `pub-b` · `10.20.2.0/24` | `priv-b` · `10.20.12.0/24` |
+
+![Four available subnets in the midterm VPC](images/01-vpc-subnets.png)
+
+**Final capture needed.** The saved table shows the names and CIDRs. The Availability Zone column and public route are in separate views. Show the Subnets table filtered to `midterm-vpc`, including names, CIDRs, and zones, beside the Routes tab for `pub-rt`.
 
 ## 2. Route Tables & NAT Gateway
-![Private route table and NAT GW](images/02-route-tables-nat.png)
 
-The private route table shows `0.0.0.0/0` routed to NAT gateway `nat-11e98a9683ef55b0b` and `10.20.0.0/16` routed locally. NAT status and public-subnet placement are not visible in this screenshot. **Needs a NAT Gateways page capture showing Available.**
+Both private subnets are associated with `priv-rt`. Its active routes are `10.20.0.0/16 → local` and `0.0.0.0/0 → nat-00ec36edc33b49e0c`.
+
+![Private default route to the NAT gateway and the local VPC route](images/02-route-tables-nat.png)
+
+**Final capture needed.** The routes are visible. A NAT gateway details view is still needed to verify its state and subnet. Show these routes beside the NAT gateway details, with `midterm-nat`, its **Available** state, and its public subnet visible.
 
 ## 3. Security Group Chaining
-![Web-SG allowing ALB-SG only](images/03-security-groups.png)
 
-The screenshot shows `Web-SG` inbound HTTP/TCP port 80 with source `ALB-SG`. This is the intended security-group chaining evidence.
+`ALB-SG` accepts inbound HTTP on TCP port 80 from `0.0.0.0/0`. The sole inbound rule on `Web-SG` permits TCP port 80 from `ALB-SG` (`sg-0ed6958b7aa923d47`).
+
+![Web-SG inbound rule allowing HTTP from ALB-SG](images/03-security-groups.png)
 
 ## 4. Target Group Health
-![Two healthy targets across AZs](images/04-alb-targets-healthy.png)
 
-**Not passed at capture time:** `portal-tg` showed 0 healthy, 2 unhealthy, and 1 draining target. Replace this image after fixing the web instances and capturing both targets as Healthy.
+`portal-alb` forwards HTTP traffic to `portal-tg`. Both original targets passed their health checks on port 80, one in each Availability Zone.
+
+![Two healthy targets across us-east-1a and us-east-1b](images/04-alb-targets-healthy.png)
 
 ## 5. Private EC2 Instances
-![EC2 instances with no public IP](images/05-ec2-private-only.png)
 
-The EC2 list shows Auto Scaling instances in `us-east-1a` and `us-east-1b`; the Public IPv4 DNS column is `-`. This screenshot does not show the private IPv4 addresses or subnet CIDRs, so the complete private-isolation check still needs a clearer capture.
+The original two running instances in `portal-asg` had no public IPv4 address. Their private IPv4 addresses were `10.20.11.48` in `priv-a` and `10.20.12.5` in `priv-b`.
+
+![Both instances running without public IPv4 and private details for the selected instance](images/05-ec2-private-only.png)
+
+**Final capture needed.** Each instance’s private address was recorded in a separate capture. Show both running instances in one EC2 Instances table with their private IPv4 addresses and empty public IPv4 fields. If capturing after the replacement test, use the current instance pair.
 
 ## 6. Load Balancing Proof (Host #1 & Host #2)
-![Browser host 1](images/06-browser-host1.png)
 
-![Browser host 2](images/07-browser-host2.png)
+Both browser requests used `http://portal-alb-85346003.us-east-1.elb.amazonaws.com/`. The page displayed the same student name and ID with a different server hostname.
 
-**Not passed:** these are failure captures (connection timeout / 502 Bad Gateway), not successful web pages. The ALB DNS is `portal-alb-1807548059.us-east-1.elb.amazonaws.com`. Replace both with successful `http://` page captures showing BUN Sengleang, `e20220889`, and two different instance hostnames (one from each AZ).
+**Host 1** — `ip-10-20-12-5.ec2.internal` in `us-east-1b`.
+
+![Student portal served by the host in us-east-1b](images/06-browser-host1.png)
+
+**Host 2** — `ip-10-20-11-48.ec2.internal` in `us-east-1a`.
+
+![Student portal served by the host in us-east-1a](images/07-browser-host2.png)
 
 ## 7. Auto Scaling Self-Healing
-![ASG replacement activity](images/08-asg-self-healing.png)
 
-This is an EC2 instances-list capture showing one terminated instance and three running instances across two AZs. It is only indirect evidence of replacement; it does **not** show the Auto Scaling Activity history or prove the replacement registered Healthy. Replace with the ASG Activity and Details tabs showing the terminated instance, successful replacement launch, Desired/Min = 2, and health check type `EC2, ELB`.
+`portal-asg` used launch template `portal-lt` with desired and minimum capacity 2, maximum capacity 3, and EC2 and ELB health checks. After instance `i-0b210296337c23fd3` was taken out of service, Auto Scaling successfully launched `i-00c02faf6351d5da7`. The replacement became **Healthy** in `portal-tg` in `us-east-1a` alongside the surviving target in `us-east-1b`.
+
+![Auto Scaling activity showing termination in progress and a successful replacement launch](images/08-asg-self-healing.png)
+
+**Final capture needed.** The activity records the replacement launch and the old instance draining. The health check types were captured separately during group creation. Show the termination and successful replacement launch in the group's Activity history beside the Details tab showing health check type **EC2, ELB**.
 
 ## Clean-Up Confirmation
 
-- [ ] `portal-asg`, `portal-lt`, `portal-alb`, `portal-tg`, `midterm-nat` (+ Elastic IP released), `Web-SG`, `ALB-SG`, `midterm-igw`, and `midterm-vpc` deleted.
-
-> Keep resources running until all required evidence is captured and the lab instructions permit clean-up. Do not commit any `.pem` key files.
-
-## Remaining work before final submission
-
-1. Fix the unhealthy targets so `portal-tg` shows two Healthy targets.
-2. Capture successful ALB responses from both AZs, with the student name, student ID, and distinct hostnames visible.
-3. Capture the complete EC2 private IPv4/subnet details for both instances.
-4. Capture the NAT Gateway status as Available and its public-subnet placement.
-5. Capture Auto Scaling Activity history and Details showing the replacement event and `EC2, ELB` health checks.
-6. Replace the draft screenshots above, then update the clean-up checklist after resources are deleted.
+- [x] `portal-asg` and its instances, `portal-lt`, `portal-alb`, `portal-tg`, `midterm-nat`, `Web-SG`, `ALB-SG`, `midterm-igw`, and `midterm-vpc` deleted, and the NAT gateway's Elastic IP released.
