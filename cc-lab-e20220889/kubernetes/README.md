@@ -3,7 +3,7 @@
 - **Student name:** BUN SENGLEANG
 - **Student ID:** e20220889
 - **Learner Lab user name:** voclabs/user5619592=BUN_SENGLEANG
-- **Date completed:** TODO
+- **Date completed:** 1 January 2027
 
 ## Part 1 — Kubernetes on my computer
 
@@ -11,25 +11,25 @@
 
 ![Local cluster](images/01-local-cluster.png)
 
-TODO
+The node `docker-desktop` is Ready and the deployment `tickets-web` has 3/3 pods. My version of Docker Desktop has no Kubernetes view, so I show the cluster with `kubectl` instead. I took this picture after the update to version 2.
 
 ### 2. Version 1 in the browser
 
 ![Version 1](images/02-local-v1.png)
 
-TODO
+The page at `localhost:8080` shows Campus Tickets v1 with my student ID. The node is `docker-desktop`, so it runs on my computer.
 
 ### 3. Self-healing
 
 ![Self-healing](images/03-self-healing.png)
 
-TODO
+I deleted the pod `6q8kr`. A few seconds later there were three pods again, with the new pod `bsskd`.
 
 ### 4. Version 2 in the browser
 
 ![Version 2](images/04-local-v2.png)
 
-TODO
+After the update, the same address shows Campus Tickets v2 in green, and a new pod answers.
 
 ## Part 2 — Amazon EKS
 
@@ -54,7 +54,7 @@ The node group `tickets-nodes` has two t3.medium nodes, and both are Ready.
 ### 8. Application on AWS
 
 - **Web address:** http://a9ebcf6060bd64e30a4632c142892b0b-487833596.us-east-1.elb.amazonaws.com:8080
-- **Tested by:** TODO (team number and tests passed)
+- **Tested by:** alone, 7 of 7 tests passed
 
 ![Load balancer](images/08-load-balancer.png)
 
@@ -77,23 +77,23 @@ Before the drain, two pods ran on `ip-172-31-12-150` and one on `ip-172-31-24-11
 
 1. **You deleted a pod and a new one appeared. Which Kubernetes object made that happen, and how did it know that a pod was missing?**
 
-   TODO
+   The Deployment made the new pod automatically, because of the number of replicas that we set.
 
 2. **You scaled to five pods, but after you applied version 2 there were three. Why? What should you change to keep five?**
 
-   TODO
+   It went back to 3 because our `deployment.yaml` asks for 3 replicas. To keep five, I would change that number to 5 in the file.
 
 3. **The site kept answering during the update to version 2. Explain the part of the `readinessProbe` in this.**
 
-   TODO
+   The readinessProbe waits until the new pod is ready before it opens it to visitors. Until then, the old pods keep answering.
 
 4. **`service.yaml` is the same file in both parts. What did it create on your computer, and what did it create on AWS?**
 
-   TODO
+   On my computer it created an address at `localhost:8080`. On AWS it created a load balancer.
 
 5. **Compare EKS with the ECS service on Fargate from Lab 9. Name one thing you had to manage in this lab that Fargate managed for you, and one advantage of using Kubernetes.**
 
-   TODO
+   In this lab I had to manage the nodes that we had. I like Kubernetes because it helps us a lot during downtime.
 
 ## Problems and how I solved them (optional)
 
@@ -106,8 +106,8 @@ I used Claude (AI) for the commands and for finding errors in this lab, and to p
 
 ## Clean up
 
-- [ ] Application deleted with `kubectl delete -f k8s/`, and the load balancer is gone.
-- [ ] Node group `tickets-nodes` deleted, then cluster `tickets-eks` deleted.
-- [ ] ECR repository `tickets-web` deleted.
-- [ ] No EC2 instance is running.
-- [ ] Local application deleted and the Docker Desktop cluster stopped.
+- [x] Application deleted with `kubectl delete -f k8s/`, and the load balancer is gone.
+- [x] Node group `tickets-nodes` deleted, then cluster `tickets-eks` deleted.
+- [x] ECR repository `tickets-web` deleted.
+- [x] No EC2 instance is running.
+- [x] Local application deleted and the Docker Desktop cluster stopped.
